@@ -14,6 +14,7 @@ import io.swagger.v3.oas.models.*;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.*;
 import io.swagger.v3.oas.models.parameters.RequestBody;
+import io.swagger.v3.oas.models.servers.Server;
 import it.finanze.sanita.fse2.ms.srvsemanticrulesmanager.config.*;
 import it.finanze.sanita.fse2.ms.srvsemanticrulesmanager.utility.ProfileUtility;
 
@@ -43,11 +44,16 @@ class ConfigurationIsolationTest {
         return new Operation().requestBody(new RequestBody().content(new Content()
             .addMediaType("multipart/form-data", new MediaType().schema(schema))));
     }
-    static OpenAPI api() { return new OpenAPI().info(new Info()).components(new Components().schemas(new java.util.LinkedHashMap<>())).paths(new Paths()); }
+    static OpenAPI api() {
+        return new OpenAPI().info(new Info()).components(new Components().schemas(new java.util.LinkedHashMap<>())).paths(new Paths())
+            .addServersItem(new Server().url("http://localhost:9085/semantic-rules").description("Generated server url"))
+            .addServersItem(new Server().url("https://api.example.org/semantic-rules").description("Generated server url"));
+    }
 
     @Test void customizesMetadataMultipartLimitsAndSchemaProperties() {
         var post = uploadSchema(); var put = uploadSchema(); var patch = uploadSchema();
         OpenAPI api = api();
+        var servers = api.getServers();
         api.getComponents().addSchemas("Upload", patch);
         api.getPaths().addPathItem("/post", new PathItem().post(upload(post)));
         api.getPaths().addPathItem("/put", new PathItem().put(upload(put)));
@@ -61,8 +67,14 @@ class ConfigurationIsolationTest {
         assertEquals("support@example.org", api.getInfo().getContact().getEmail());
         assertEquals("semantic", api.getInfo().getExtensions().get("x-api-id"));
         assertEquals("summary", api.getInfo().getExtensions().get("x-summary"));
-        assertEquals("http://localhost:8080", api.getServers().get(0).getUrl());
+        assertSame(servers, api.getServers());
+        assertEquals(2, api.getServers().size());
+        assertEquals("http://localhost:9085/semantic-rules", api.getServers().get(0).getUrl());
+        assertEquals("Generated server url", api.getServers().get(0).getDescription());
         assertEquals(true, api.getServers().get(0).getExtensions().get("x-sandbox"));
+        assertEquals("https://api.example.org/semantic-rules", api.getServers().get(1).getUrl());
+        assertEquals("Generated server url", api.getServers().get(1).getDescription());
+        assertNull(api.getServers().get(1).getExtensions());
         for (var schema : new Schema[]{post, put, patch}) {
             assertEquals(false, schema.getAdditionalProperties());
             assertEquals(4096, ((Schema<?>) schema.getProperties().get("file")).getMaxLength());
